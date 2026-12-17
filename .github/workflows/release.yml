@@ -1,0 +1,33 @@
+name: Test and release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git archive --format zip -o ycore-cli.zip HEAD
+          sha256sum ycore-cli.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" ycore-cli.zip SHA256SUMS --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
